@@ -64,9 +64,9 @@ export function staffPages(can: Permissions): string[] {
     ...(can.ordersDecide ? ["/admin/subscriptions"] : []),
     ...(can.chats && can.salesAccount ? ["/admin/telegram"] : []),
     ...(can.chats && can.schoolAccount ? [SCHOOL_INBOX] : []),
-    ...(can.chats && can.sales ? ["/admin/telegram/sales"] : []),
+    ...(can.chats && can.salesAccount ? ["/admin/telegram/sales"] : []),
     ...(can.chats && can.profit ? ["/admin/telegram/channels"] : []),
-    ...(can.chats && can.schoolAccount && can.schoolAnalytics ? [SCHOOL_ANALYTICS] : []),
+    ...(can.chats && can.schoolAccount ? [SCHOOL_ANALYTICS] : []),
     ...(can.chats && can.schoolAccount && can.marketing ? [SCHOOL_MARKETING] : []),
     "/admin/password",
   ];

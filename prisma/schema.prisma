@@ -738,16 +738,49 @@ model TelegramPayment {
   /// በእርግጥ የገባው ብር እና ከዚያ ላይ ያለው ትርፍ
   amountEtb     Int                   @default(0)
   profitEtb     Int                   @default(0)
+  /// የጸደቀ ተመላሽ ድምር፤ ከገባው ብርና ከትርፉ ይቀነሳል
+  refundedEtb   Int                   @default(0)
   item          String                @default("")
   note          String                @default("")
+  /// የሸጠው ሰው (ኮሚሽኑ የሚቆጠርለት)፦ "staff:{TelegramStaff.id}" ወይም "admin:{User.id}"
+  sellerKey     String                @default("")
+  sellerName    String                @default("")
   /// ደንበኛው የከፈለበት (ደረሰኙ የተላከበት) ጊዜ፤ ትርፉ በዚህ ቀን ይቆጠራል
   paidAt        DateTime
   decidedById   String?
   decidedByName String
   decidedAt     DateTime              @default(now())
 
+  refunds TelegramRefund[]
+
   @@index([paidAt])
+  @@index([sellerKey])
   @@map("telegram_payment")
+}
+
+enum TelegramRefundStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+/// ለጸደቀ ክፍያ የሚጠየቅ ተመላሽ፦ ሰራተኛው ይጠይቃል፣ አድሚኑ ያጸድቃል (አድሚኑ ራሱ ሲያስገባ ወዲያው ይጸድቃል)።
+model TelegramRefund {
+  id              String               @id @default(cuid())
+  paymentId       String
+  payment         TelegramPayment      @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+  amountEtb       Int
+  reason          String               @default("")
+  status          TelegramRefundStatus @default(PENDING)
+  requestedById   String?
+  requestedByName String
+  decidedByName   String?
+  decidedAt       DateTime?
+  createdAt       DateTime             @default(now())
+
+  @@index([paymentId])
+  @@index([status])
+  @@map("telegram_refund")
 }
 
 /// ለብዙ ተማሪዎች በአንድ ጊዜ የተላከ የማርኬቲንግ መልዕክት። ቴሌግራም የሚፈቅደው ባለፉት 24 ሰዓታት የጻፉትን ብቻ ነው።

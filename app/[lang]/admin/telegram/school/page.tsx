@@ -11,7 +11,11 @@ import { reattributeSchoolAction, saveStaffRulesAction } from "@/lib/actions";
 import { formatDateTime, formatPrice } from "@/lib/catalog";
 import { localePath, type T } from "@/lib/i18n";
 import { getLocale, getT, pageTitle } from "@/lib/i18n-server";
-import { canUseSchool, requireSchoolViewer } from "@/lib/telegram/access";
+import { notFound } from "next/navigation";
+import { PaymentsPanel } from "@/components/telegram/payments-panel";
+import { RangePicker } from "@/components/telegram/range-picker";
+import { requireUser } from "@/lib/session";
+import { canUseSchool, getTelegramViewer } from "@/lib/telegram/access";
 import { paymentLabel } from "@/lib/telegram/labels";
 import { SCHOOL_INBOX, SCHOOL_MARKETING } from "@/lib/telegram/permissions";
 import { ADMIN_KEY, getSchoolAnalytics, type SchoolAnalytics } from "@/lib/telegram/school";
@@ -62,8 +66,20 @@ function AttributionNote({ t, data }: { t: T; data: SchoolAnalytics["attribution
 export default async function SchoolAnalyticsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const t = await getT();
   const locale = await getLocale();
-  const viewer = await requireSchoolViewer("schoolAnalytics", "/admin/telegram/school");
+  await requireUser("/admin/telegram/school");
+  const viewer = await getTelegramViewer();
+  // የትምህርት ቤቱ ክፍያዎች፦ የትምህርት ቤቱን ቻቶች የሚያይ ሰራተኛ ሁሉ ያያል፣ ያስገባል። ሙሉው ትንታኔ ፈቃዱ ላለው ብቻ።
+  if (!viewer?.can.chats || !viewer.can.schoolAccount) notFound();
   const range = parseRange(await searchParams);
+  if (!canUseSchool(viewer, "schoolAnalytics")) {
+    return (
+      <>
+        <h1 className="text-3xl font-semibold">{t("School payments")}</h1>
+        <RangePicker t={t} locale={locale} range={range} path="/admin/telegram/school" />
+        <PaymentsPanel t={t} viewer={viewer} category="SCHOOL" range={range} />
+      </>
+    );
+  }
   const data = await getSchoolAnalytics(range);
   const { totals } = data;
   const maxHour = Math.max(1, ...data.hours);
@@ -141,6 +157,8 @@ export default async function SchoolAnalyticsPage({ searchParams }: { searchPara
           hint={t("From their first message to their payment.")}
         />
       </div>
+
+      <PaymentsPanel t={t} viewer={viewer} category="SCHOOL" range={range} />
 
       <section className="flex flex-col gap-4">
         <div className="flex flex-col gap-1">

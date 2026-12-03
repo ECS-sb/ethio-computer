@@ -10,16 +10,19 @@ import { startOfTodayInAddis, summarizeDeals } from "@/lib/telegram/stats";
 const DAY = 24 * 60 * 60 * 1000;
 
 /** categories፦ ሰራተኛው ማየት የሚችላቸው የአካውንት ምድቦች (የትምህርት ቤቱ ምዝገባዎች ለሽያጭ ሰራተኛ አይታዩም)። */
-export async function getTelegramSales(categories: DbAccountCategory[]) {
+/** range፦ የሽያጮቹ ዝርዝርና የቻናሎቹ ትርፍ የሚቆጠሩበት ጊዜ (ካልተሰጠ ባለፉት 30 ቀናት)። የ"ዛሬ" እና "7 ቀን" ቁጥሮች ሁልጊዜ ይቆጠራሉ። */
+export async function getTelegramSales(categories: DbAccountCategory[], range?: { from: Date; to: Date }) {
   const now = Date.now();
   const today = startOfTodayInAddis();
   const weekAgo = new Date(now - 7 * DAY);
-  const monthAgo = new Date(now - 30 * DAY);
-  const [deals, pending, soldChannels] = await Promise.all([
+  const from = range?.from ?? new Date(now - 30 * DAY);
+  const to = range?.to ?? new Date(now + DAY);
+  const earliest = from < weekAgo ? from : weekAgo;
+  const [all, pending, soldChannels] = await Promise.all([
     db.telegramDeal.findMany({
-      where: { dealAt: { gte: monthAgo }, chat: { connection: { category: { in: categories } } } },
+      where: { dealAt: { gte: earliest }, chat: { connection: { category: { in: categories } } } },
       orderBy: { dealAt: "desc" },
-      take: 300,
+      take: 600,
       select: {
         id: true,
         kind: true,
@@ -36,15 +39,16 @@ export async function getTelegramSales(categories: DbAccountCategory[]) {
     }),
     countPending(),
     db.telegramChannel.findMany({
-      where: { soldAt: { gte: monthAgo } },
+      where: { soldAt: { gte: from, lt: to } },
       select: { purchasePrice: true, paidToSellerEtb: true, salePrice: true, buyerPaidEtb: true, refundedEtb: true, saleStatus: true },
     }),
   ]);
+  const deals = all.filter((deal) => deal.dealAt >= from && deal.dealAt < to);
   return {
     deals,
     channels: summarizeChannels(soldChannels),
-    today: summarizeDeals(deals.filter((deal) => deal.dealAt >= today)),
-    week: summarizeDeals(deals.filter((deal) => deal.dealAt >= weekAgo)),
+    today: summarizeDeals(all.filter((deal) => deal.dealAt >= today)),
+    week: summarizeDeals(all.filter((deal) => deal.dealAt >= weekAgo)),
     pending,
     aiEnabled: aiEnabled(),
     model: AI_MODEL,

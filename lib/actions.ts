@@ -327,12 +327,7 @@ export async function analyzePendingTelegramAction(): Promise<ActionResult> {
   });
 }
 
-// ---- በቴሌግራም የተላኩ የክፍያ ደረሰኞች፦ ብሩ መግባቱን ማረጋገጥ እና ትርፉን ማስገባት (የሽያጭ ገጹንና ትርፉን ማየት የሚችል ብቻ)
-
-async function paymentViewer() {
-  const viewer = await getTelegramViewer();
-  return viewer?.can.chats && viewer.can.sales && viewer.can.profit ? viewer : null;
-}
+// ---- በቴሌግራም የተላኩ የክፍያ ደረሰኞች፦ ብሩ መግባቱን ማረጋገጥ፣ ትርፉንና ሻጩን ማስገባት፣ ተመላሽ (ፈቃዱ በlib/telegram/payments.ts ይፈተሻል)
 
 const amount = z.coerce.number().int().min(0).max(1_000_000_000);
 const paymentSchema = z.object({
@@ -341,40 +336,59 @@ const paymentSchema = z.object({
   profitEtb: z.preprocess((value) => (value === "" || value === undefined ? 0 : value), amount),
   item: z.string().trim().max(300).default(""),
   note: z.string().trim().max(500).default(""),
+  sellerKey: z.string().min(1).max(80),
 });
 
+async function paymentRun(message: MessageKey, work: (viewer: NonNullable<Awaited<ReturnType<typeof getTelegramViewer>>>) => Promise<void>) {
+  const viewer = await getTelegramViewer();
+  if (!viewer?.can.chats) return NOT_ALLOWED;
+  return run(message, () => work(viewer));
+}
+
 export async function approveTelegramPaymentAction(data: FormData): Promise<ActionResult> {
-  const viewer = await paymentViewer();
-  if (!viewer) return NOT_ALLOWED;
   const parsed = paymentSchema.safeParse(Object.fromEntries(data));
   if (!parsed.success) return INVALID;
   const { id: messageId, ...input } = parsed.data;
-  return run("Payment approved. The profit was added.", () => payments.decidePayment(viewer, messageId, { approve: true, ...input }));
+  return paymentRun("Payment approved. The profit was added.", (viewer) => payments.decidePayment(viewer, messageId, { approve: true, ...input }));
 }
 
 export async function rejectTelegramPaymentAction(data: FormData): Promise<ActionResult> {
-  const viewer = await paymentViewer();
-  if (!viewer) return NOT_ALLOWED;
   const parsed = id.safeParse(field(data, "id"));
   if (!parsed.success) return INVALID;
-  return run("Marked as not received.", () => payments.decidePayment(viewer, parsed.data, { approve: false, amountEtb: 0, profitEtb: 0, item: "", note: "" }));
+  return paymentRun("Marked as not received.", (viewer) =>
+    payments.decidePayment(viewer, parsed.data, { approve: false, amountEtb: 0, profitEtb: 0, item: "", note: "", sellerKey: "" })
+  );
 }
 
 export async function updateTelegramPaymentAction(data: FormData): Promise<ActionResult> {
-  const viewer = await paymentViewer();
-  if (!viewer) return NOT_ALLOWED;
   const parsed = paymentSchema.safeParse(Object.fromEntries(data));
   if (!parsed.success) return INVALID;
   const { id: messageId, ...input } = parsed.data;
-  return run("Saved.", () => payments.updatePayment(viewer, messageId, input));
+  return paymentRun("Saved.", (viewer) => payments.updatePayment(viewer, messageId, input));
 }
 
 export async function undoTelegramPaymentAction(data: FormData): Promise<ActionResult> {
-  const viewer = await paymentViewer();
-  if (!viewer) return NOT_ALLOWED;
   const parsed = id.safeParse(field(data, "id"));
   if (!parsed.success) return INVALID;
-  return run("Moved back to payments to check.", () => payments.undoPayment(viewer, parsed.data));
+  return paymentRun("Moved back to payments to check.", (viewer) => payments.undoPayment(viewer, parsed.data));
+}
+
+export async function requestTelegramRefundAction(data: FormData): Promise<ActionResult> {
+  const parsed = z.object({ id, amountEtb: amount, reason: z.string().trim().min(2).max(300) }).safeParse(Object.fromEntries(data));
+  if (!parsed.success) return INVALID;
+  const viewer = await getTelegramViewer();
+  return paymentRun(viewer?.isAdmin ? "Refund recorded. It was taken off the money and the profit." : "Refund request sent to the admin.", (current) =>
+    payments.requestRefund(current, parsed.data.id, parsed.data.amountEtb, parsed.data.reason)
+  );
+}
+
+export async function decideTelegramRefundAction(data: FormData): Promise<ActionResult> {
+  const parsed = z.object({ id, approve: z.enum(["true", "false"]) }).safeParse({ id: field(data, "id"), approve: field(data, "approve") });
+  if (!parsed.success) return INVALID;
+  const approve = parsed.data.approve === "true";
+  return paymentRun(approve ? "Refund approved. It was taken off the money and the profit." : "Refund request declined.", (viewer) =>
+    payments.decideRefund(viewer, parsed.data.id, approve)
+  );
 }
 
 // ---- የቴሌግራም ቻናሎች (ከሻጭ የተገዛ፣ ለገዢ የተሸጠ፣ ትርፍ)

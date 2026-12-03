@@ -1,14 +1,13 @@
 import { cookies } from "next/headers";
 import { LocaleLink } from "@/components/i18n-provider";
 import { ChannelCard } from "@/components/telegram/channel-card";
-import { ApprovedPaymentRow } from "@/components/telegram/payment-cards";
 import { PeriodPicker } from "@/components/telegram/period-picker";
 import { formatPrice } from "@/lib/catalog";
 import { getT, pageTitle } from "@/lib/i18n-server";
 import { requireTelegramViewer } from "@/lib/telegram/access";
 import { channelMoney, summarizeChannels } from "@/lib/telegram/channels";
 import { readLayoutPrefs } from "@/lib/telegram/layout-prefs";
-import { getApprovedPayments, summarizePayments } from "@/lib/telegram/payments";
+import { getPaymentTotals } from "@/lib/telegram/payments";
 import { periodStart } from "@/lib/telegram/periods";
 import { getLinkCandidates, getTelegramChannels } from "@/lib/telegram/queries";
 import { cn } from "@/lib/utils";
@@ -21,23 +20,26 @@ export const generateMetadata = pageTitle("Channels & profit");
  */
 export default async function AdminTelegramChannelsPage() {
   const t = await getT();
-  const viewer = await requireTelegramViewer("profit");
+  await requireTelegramViewer("profit");
   const store = await cookies();
   const { period } = readLayoutPrefs((name) => store.get(name)?.value);
   const since = periodStart(period);
-  const [channels, candidates, payments] = await Promise.all([getTelegramChannels(since), getLinkCandidates(""), getApprovedPayments(viewer, since)]);
+  const [channels, candidates, paid] = await Promise.all([
+    getTelegramChannels(since),
+    getLinkCandidates(""),
+    getPaymentTotals("SALES", { from: since, to: new Date(since.getTime() + 400 * 24 * 60 * 60 * 1000) }),
+  ]);
   const sold = channels.filter((channel) => channel.soldAt && channel.soldAt >= since && channelMoney(channel).realized);
   const open = channels.filter((channel) => !sold.includes(channel) && channel.saleStatus !== "CANCELLED");
   const totals = summarizeChannels(sold);
-  // በሽያጭ ገጹ የጸደቁ የቴሌግራም ክፍያዎች ትርፍ ከቻናሎቹ ትርፍ ጋር ይደመራል።
-  const paid = summarizePayments(payments);
+  // በሽያጭ ገጹ የጸደቁ የሽያጭ ቴሌግራም ክፍያዎች ትርፍ (ተመላሹ ተቀንሶ) ከቻናሎቹ ትርፍ ጋር ይደመራል፤ የትምህርት ቤቱ እዚህ አይገባም።
   const profit = totals.profit + paid.profit;
 
   const tiles = [
     { label: t("Money received (after refunds)"), value: formatPrice(t, totals.revenue + paid.received) },
     { label: t("Paid to sellers"), value: formatPrice(t, totals.cost) },
     { label: t("Profit"), value: formatPrice(t, profit), tone: profit < 0 ? "bad" : "good" },
-    { label: t("Refunded"), value: formatPrice(t, totals.refunded), tone: totals.refunded > 0 ? "bad" : undefined },
+    { label: t("Refunded"), value: formatPrice(t, totals.refunded + paid.refunded), tone: totals.refunded + paid.refunded > 0 ? "bad" : undefined },
     { label: t("Channels sold"), value: totals.sold },
   ];
 
@@ -83,23 +85,16 @@ export default async function AdminTelegramChannelsPage() {
         )}
       </section>
 
-      <section className="flex flex-col gap-3">
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 className="text-xl font-semibold">{t("Approved payments")}</h2>
-          <LocaleLink href="/admin/telegram/sales" className="text-sm text-primary hover:underline">
-            {t("Payments to check")} →
-          </LocaleLink>
-        </div>
-        {payments.length === 0 ? (
-          <p className="rounded-xl bg-card/70 p-6 text-center text-muted-foreground ring-1 ring-foreground/10">{t("No approved payments in this period.")}</p>
-        ) : (
-          <ul className="flex flex-col gap-3">
-            {payments.map((payment) => (
-              <ApprovedPaymentRow key={payment.id} t={t} payment={payment} />
-            ))}
-          </ul>
-        )}
-      </section>
+      <LocaleLink
+        href="/admin/telegram/sales"
+        className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-card/70 p-4 text-sm ring-1 ring-foreground/10 transition-colors hover:ring-primary/50"
+      >
+        <span>
+          {t("Approved payments")}: <span className="font-semibold">{paid.count}</span> · {t("Money received")}: <span className="font-semibold">{formatPrice(t, paid.received)}</span> ·{" "}
+          {t("Profit")}: <span className="font-semibold text-[#7bc862]">{formatPrice(t, paid.profit)}</span>
+        </span>
+        <span className="font-medium text-primary">{t("Telegram sales")} →</span>
+      </LocaleLink>
 
       <section className="flex flex-col gap-3">
         <h2 className="text-xl font-semibold">{t("In progress")}</h2>
