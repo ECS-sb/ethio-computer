@@ -596,6 +596,7 @@ model TelegramMessage {
   alerts    TelegramAlert[]
   receipt   TelegramReceipt?
   mediaFile TelegramMediaFile?
+  payment   TelegramPayment?
 
   @@unique([chatId, messageId])
   @@index([sentAt])
@@ -720,6 +721,33 @@ model TelegramReceipt {
 
   @@index([transactionId])
   @@map("telegram_receipt")
+}
+
+enum TelegramPaymentStatus {
+  APPROVED
+  REJECTED
+}
+
+/// ደንበኛ የላከውን የክፍያ ደረሰኝ አድሚኑ ያረጋገጠበት (ብሩ ገብቷል/አልገባም) እና ያስገባው ትርፍ።
+/// ከደረሰኙ መልዕክት ጋር ይያያዛል፤ AI ቻቱን እንደገና ሲተነትን (ሽያጮቹን ሲያድስ) አይጠፋም።
+model TelegramPayment {
+  id            String                @id @default(cuid())
+  messageId     String                @unique
+  message       TelegramMessage       @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  status        TelegramPaymentStatus
+  /// በእርግጥ የገባው ብር እና ከዚያ ላይ ያለው ትርፍ
+  amountEtb     Int                   @default(0)
+  profitEtb     Int                   @default(0)
+  item          String                @default("")
+  note          String                @default("")
+  /// ደንበኛው የከፈለበት (ደረሰኙ የተላከበት) ጊዜ፤ ትርፉ በዚህ ቀን ይቆጠራል
+  paidAt        DateTime
+  decidedById   String?
+  decidedByName String
+  decidedAt     DateTime              @default(now())
+
+  @@index([paidAt])
+  @@map("telegram_payment")
 }
 
 /// ለብዙ ተማሪዎች በአንድ ጊዜ የተላከ የማርኬቲንግ መልዕክት። ቴሌግራም የሚፈቅደው ባለፉት 24 ሰዓታት የጻፉትን ብቻ ነው።

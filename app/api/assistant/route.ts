@@ -24,7 +24,7 @@ export async function POST(request: NextRequest) {
   const parsed = bodySchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return new Response("Bad request", { status: 400 });
 
-  const stream = streamAssistantReply(parsed.data.messages, parsed.data.language);
+  const stream = await streamAssistantReply(parsed.data.messages, parsed.data.language);
   const encoder = new TextEncoder();
   const body = new ReadableStream<Uint8Array>({
     async start(controller) {

@@ -23,6 +23,7 @@ import { presetRange } from "@/lib/telegram/school-range";
 import { isSegment, parseClock } from "@/lib/telegram/school-rules";
 import { isPermission, type Permission } from "@/lib/telegram/permissions";
 import * as outbox from "@/lib/telegram/outbox";
+import * as payments from "@/lib/telegram/payments";
 import * as staff from "@/lib/telegram/staff";
 import { suggestionFor } from "@/lib/telegram/suggest";
 import { sendAlertNotifications } from "@/lib/telegram/report";
@@ -324,6 +325,56 @@ export async function analyzePendingTelegramAction(): Promise<ActionResult> {
     const result = await analyzePending({ receipts: 10, chats: 8 });
     if (result.alerts.length > 0) await sendAlertNotifications(result.alerts);
   });
+}
+
+// ---- በቴሌግራም የተላኩ የክፍያ ደረሰኞች፦ ብሩ መግባቱን ማረጋገጥ እና ትርፉን ማስገባት (የሽያጭ ገጹንና ትርፉን ማየት የሚችል ብቻ)
+
+async function paymentViewer() {
+  const viewer = await getTelegramViewer();
+  return viewer?.can.chats && viewer.can.sales && viewer.can.profit ? viewer : null;
+}
+
+const amount = z.coerce.number().int().min(0).max(1_000_000_000);
+const paymentSchema = z.object({
+  id,
+  amountEtb: amount,
+  profitEtb: z.preprocess((value) => (value === "" || value === undefined ? 0 : value), amount),
+  item: z.string().trim().max(300).default(""),
+  note: z.string().trim().max(500).default(""),
+});
+
+export async function approveTelegramPaymentAction(data: FormData): Promise<ActionResult> {
+  const viewer = await paymentViewer();
+  if (!viewer) return NOT_ALLOWED;
+  const parsed = paymentSchema.safeParse(Object.fromEntries(data));
+  if (!parsed.success) return INVALID;
+  const { id: messageId, ...input } = parsed.data;
+  return run("Payment approved. The profit was added.", () => payments.decidePayment(viewer, messageId, { approve: true, ...input }));
+}
+
+export async function rejectTelegramPaymentAction(data: FormData): Promise<ActionResult> {
+  const viewer = await paymentViewer();
+  if (!viewer) return NOT_ALLOWED;
+  const parsed = id.safeParse(field(data, "id"));
+  if (!parsed.success) return INVALID;
+  return run("Marked as not received.", () => payments.decidePayment(viewer, parsed.data, { approve: false, amountEtb: 0, profitEtb: 0, item: "", note: "" }));
+}
+
+export async function updateTelegramPaymentAction(data: FormData): Promise<ActionResult> {
+  const viewer = await paymentViewer();
+  if (!viewer) return NOT_ALLOWED;
+  const parsed = paymentSchema.safeParse(Object.fromEntries(data));
+  if (!parsed.success) return INVALID;
+  const { id: messageId, ...input } = parsed.data;
+  return run("Saved.", () => payments.updatePayment(viewer, messageId, input));
+}
+
+export async function undoTelegramPaymentAction(data: FormData): Promise<ActionResult> {
+  const viewer = await paymentViewer();
+  if (!viewer) return NOT_ALLOWED;
+  const parsed = id.safeParse(field(data, "id"));
+  if (!parsed.success) return INVALID;
+  return run("Moved back to payments to check.", () => payments.undoPayment(viewer, parsed.data));
 }
 
 // ---- የቴሌግራም ቻናሎች (ከሻጭ የተገዛ፣ ለገዢ የተሸጠ፣ ትርፍ)
