@@ -2,6 +2,7 @@ import { ChartColumnIcon } from "lucide-react";
 import { ApprovedPaymentRow, PaymentToCheckCard, RefundRequestRow, RejectedPaymentRow } from "@/components/telegram/payment-cards";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { formatPrice } from "@/lib/catalog";
 import type { T } from "@/lib/i18n";
 import type { TelegramViewer } from "@/lib/telegram/access";
@@ -133,6 +134,7 @@ export async function PaymentsPanel({ t, viewer, category, range }: { t: T; view
   const { totals } = data;
   const defaultSellerFor = (owner: string | null) => (viewer.staffId ? data.mine : (owner ?? data.mine));
   const showDetails = viewer.can.customerDetails;
+  const pendingCount = data.toCheck.length + data.refunds.length;
 
   return (
     <section className="flex flex-col gap-4">
@@ -155,69 +157,87 @@ export async function PaymentsPanel({ t, viewer, category, range }: { t: T; view
 
       <Analytics t={t} data={data} />
 
-      {data.refunds.length > 0 ? (
-        <div className="flex flex-col gap-3">
-          <h3 className="text-base font-semibold">
-            {t("Refund requests")} <Badge className="ms-1 align-middle">{data.refunds.length}</Badge>
-          </h3>
-          <ul className="flex flex-col gap-3">
-            {data.refunds.map((refund) => (
-              <RefundRequestRow key={refund.id} t={t} refund={refund} manager={data.manager} />
-            ))}
-          </ul>
-        </div>
-      ) : null}
+      {/* ሶስት አዝራሮች፦ የሚጠበቁ (ደረሰኝና ተመላሽ ጥያቄ)፣ የጸደቁ፣ ያልገቡ (ውድቅ)። */}
+      <Tabs defaultValue={pendingCount > 0 ? "pending" : "approved"} className="gap-4">
+        <TabsList className="w-full group-data-horizontal/tabs:h-auto sm:w-fit">
+          <TabsTrigger value="pending" className="gap-2 px-4 py-2">
+            {t("Pending")}
+            {pendingCount > 0 ? <Badge>{pendingCount}</Badge> : null}
+          </TabsTrigger>
+          <TabsTrigger value="approved" className="gap-2 px-4 py-2">
+            {data.all ? t("Approved payments") : t("My approved payments")}
+            <Badge variant="secondary">{data.approved.length}</Badge>
+          </TabsTrigger>
+          {data.manager ? (
+            <TabsTrigger value="rejected" className="gap-2 px-4 py-2">
+              {t("Rejected")}
+              <Badge variant="outline">{data.rejected.length}</Badge>
+            </TabsTrigger>
+          ) : null}
+        </TabsList>
 
-      <div className="flex flex-col gap-3">
-        <h3 className="text-base font-semibold">
-          {t("Payments to check")} {data.toCheck.length > 0 ? <Badge className="ms-1 align-middle">{data.toCheck.length}</Badge> : null}
-        </h3>
-        {data.toCheck.length === 0 ? (
-          <p className="rounded-xl bg-card/70 p-6 text-center text-muted-foreground ring-1 ring-foreground/10">{t("No receipts waiting to be checked.")}</p>
-        ) : (
-          <ul className="flex flex-col gap-4">
-            {data.toCheck.map((payment) => (
-              <PaymentToCheckCard
-                key={payment.messageId}
-                t={t}
-                payment={payment}
-                sellers={data.sellers}
-                defaultSeller={defaultSellerFor(payment.ownerSellerKey)}
-                manager={data.manager}
-                showDetails={showDetails}
-              />
-            ))}
-          </ul>
-        )}
-      </div>
+        <TabsContent value="pending" className="flex flex-col gap-6">
+          {data.refunds.length > 0 ? (
+            <div className="flex flex-col gap-3">
+              <h3 className="text-base font-semibold">
+                {t("Refund requests")} <Badge className="ms-1 align-middle">{data.refunds.length}</Badge>
+              </h3>
+              <ul className="flex flex-col gap-3">
+                {data.refunds.map((refund) => (
+                  <RefundRequestRow key={refund.id} t={t} refund={refund} manager={data.manager} />
+                ))}
+              </ul>
+            </div>
+          ) : null}
 
-      <details className="flex flex-col gap-3" open={data.approved.length > 0 && data.approved.length <= 10}>
-        <summary className="cursor-pointer text-base font-semibold">
-          {data.all ? t("Approved payments") : t("My approved payments")} ({data.approved.length})
-        </summary>
-        {data.approved.length === 0 ? (
-          <p className="mt-3 rounded-xl bg-card/70 p-6 text-center text-muted-foreground ring-1 ring-foreground/10">{t("No approved payments in this period.")}</p>
-        ) : (
-          <ul className="flex flex-col gap-3 pt-3">
-            {data.approved.map((payment) => (
-              <ApprovedPaymentRow key={payment.id} t={t} payment={payment} sellers={data.sellers} manager={data.manager} />
-            ))}
-          </ul>
-        )}
-      </details>
+          <div className="flex flex-col gap-3">
+            <h3 className="text-base font-semibold">{t("Payments to check")}</h3>
+            {data.toCheck.length === 0 ? (
+              <p className="rounded-xl bg-card/70 p-6 text-center text-muted-foreground ring-1 ring-foreground/10">{t("No receipts waiting to be checked.")}</p>
+            ) : (
+              <ul className="flex flex-col gap-4">
+                {data.toCheck.map((payment) => (
+                  <PaymentToCheckCard
+                    key={payment.messageId}
+                    t={t}
+                    payment={payment}
+                    sellers={data.sellers}
+                    defaultSeller={defaultSellerFor(payment.ownerSellerKey)}
+                    manager={data.manager}
+                    showDetails={showDetails}
+                  />
+                ))}
+              </ul>
+            )}
+          </div>
+        </TabsContent>
 
-      {data.rejected.length > 0 ? (
-        <details className="flex flex-col gap-3">
-          <summary className="cursor-pointer text-sm font-medium text-muted-foreground">
-            {t("Marked as not received")} ({data.rejected.length})
-          </summary>
-          <ul className="flex flex-col gap-3 pt-3">
-            {data.rejected.map((payment) => (
-              <RejectedPaymentRow key={payment.id} t={t} payment={payment} />
-            ))}
-          </ul>
-        </details>
-      ) : null}
+        <TabsContent value="approved">
+          {data.approved.length === 0 ? (
+            <p className="rounded-xl bg-card/70 p-6 text-center text-muted-foreground ring-1 ring-foreground/10">{t("No approved payments in this period.")}</p>
+          ) : (
+            <ul className="flex flex-col gap-3">
+              {data.approved.map((payment) => (
+                <ApprovedPaymentRow key={payment.id} t={t} payment={payment} sellers={data.sellers} manager={data.manager} />
+              ))}
+            </ul>
+          )}
+        </TabsContent>
+
+        {data.manager ? (
+          <TabsContent value="rejected">
+            {data.rejected.length === 0 ? (
+              <p className="rounded-xl bg-card/70 p-6 text-center text-muted-foreground ring-1 ring-foreground/10">{t("No rejected payments in this period.")}</p>
+            ) : (
+              <ul className="flex flex-col gap-3">
+                {data.rejected.map((payment) => (
+                  <RejectedPaymentRow key={payment.id} t={t} payment={payment} />
+                ))}
+              </ul>
+            )}
+          </TabsContent>
+        ) : null}
+      </Tabs>
     </section>
   );
 }

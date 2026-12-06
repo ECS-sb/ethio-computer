@@ -2083,6 +2083,10 @@ export const am = {
   "{name}: AI found {count} sales in their chats that are not approved as payments yet.": "{name}፦ AI በቻቶቻቸው {count} ሽያጮችን አግኝቷል፤ ገና እንደ ክፍያ አልጸደቁም።",
   "{name}: payments have no profit entered, so no commission is counted.": "{name}፦ ክፍያዎቹ ትርፍ ስላልገባላቸው ኮሚሽን አልተቆጠረም።",
   "{name}: {count} of their chats are waiting for a reply.": "{name}፦ {count} ቻቶቻቸው መልስ እየጠበቁ ነው።",
+  "Pending": "የሚጠበቁ",
+  "No rejected payments in this period.": "በዚህ ጊዜ ውስጥ ውድቅ የተደረገ ክፍያ የለም።",
+  "Search menu": "ገጽ ፈልግ",
+  "No pages match.": "የሚመሳሰል ገጽ የለም።",
 } as const;
 
 export type MessageKey = keyof typeof am;
