@@ -1,4 +1,3 @@
-import { formatDuration } from "@/components/telegram/handover-timer";
 import { HandoverCard } from "@/components/telegram/handover-card";
 import { RangePicker } from "@/components/telegram/range-picker";
 import { Badge } from "@/components/ui/badge";
@@ -7,6 +6,7 @@ import { formatPrice } from "@/lib/catalog";
 import { getLocale, getT, pageTitle } from "@/lib/i18n-server";
 import { requireTelegramViewer } from "@/lib/telegram/access";
 import { channelMoney } from "@/lib/telegram/channels";
+import { formatDuration } from "@/lib/telegram/duration";
 import { getChannelHandovers, getLinkCandidates, type ChannelRow } from "@/lib/telegram/queries";
 import { parseRange, presetRange } from "@/lib/telegram/school-range";
 import { cn } from "@/lib/utils";
