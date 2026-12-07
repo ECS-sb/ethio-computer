@@ -1,3 +1,6 @@
+import { after } from "next/server";
+import { ArrowDownUpIcon } from "lucide-react";
+import { LocaleLink } from "@/components/i18n-provider";
 import { HandoverCard } from "@/components/telegram/handover-card";
 import { RangePicker } from "@/components/telegram/range-picker";
 import { Badge } from "@/components/ui/badge";
@@ -7,8 +10,10 @@ import { getLocale, getT, pageTitle } from "@/lib/i18n-server";
 import { requireTelegramViewer } from "@/lib/telegram/access";
 import { channelMoney } from "@/lib/telegram/channels";
 import { formatDuration } from "@/lib/telegram/duration";
+import { getHandoverDetails, type PersonDetails } from "@/lib/telegram/handover-details";
 import { getChannelHandovers, getLinkCandidates, type ChannelRow } from "@/lib/telegram/queries";
 import { parseRange, presetRange } from "@/lib/telegram/school-range";
+import { autoLinkSellers } from "@/lib/telegram/seller-match";
 import { cn } from "@/lib/utils";
 
 export const generateMetadata = pageTitle("Channel handovers");
@@ -32,9 +37,24 @@ export default async function ChannelHandoversPage({ searchParams }: { searchPar
   const viewer = await requireTelegramViewer("channels");
   const params = await searchParams;
   const range = params.range || params.from ? parseRange(params) : presetRange("30d");
+  const sort = params.sort === "short" ? "short" : "long";
   const [data, candidates] = await Promise.all([getChannelHandovers(range), getLinkCandidates("")]);
   const now = new Date().getTime();
   const showMoney = viewer.can.profit;
+  const showDetails = viewer.can.customerDetails;
+  const details = showDetails ? await getHandoverDetails([...data.waiting, ...data.delivered, ...data.refunded]) : new Map<string, PersonDetails>();
+  // ገጹ ከተላከ በኋላ፦ ሻጭ ያልተገናኘላቸውን ቻናሎች በተላከው ኢሜይል ፈልጎ ያገናኛል (በሚቀጥለው ጊዜ ይታያል)።
+  after(() => autoLinkSellers().catch(() => 0));
+
+  // በሰዓት መደርደር፦ ረጅም የቆዩ መጀመሪያ (ነባሪ) ወይም አጭር የቆዩ መጀመሪያ። ለተረከቡት የፈጀው ጊዜ ነው።
+  const span = (channel: ChannelRow) => (channel.soldAt ? (channel.deliveredAt?.getTime() ?? now) - channel.soldAt.getTime() : -1);
+  const ordered = (list: ChannelRow[]) => [...list].sort((first, second) => (sort === "long" ? span(second) - span(first) : span(first) - span(second)));
+  const sortHref = (value: "long" | "short") => {
+    const query = new URLSearchParams();
+    for (const [key, raw] of Object.entries(params)) if (typeof raw === "string" && key !== "sort") query.set(key, raw);
+    query.set("sort", value);
+    return `/admin/telegram/handovers?${query.toString()}`;
+  };
 
   const waitedMs = (channel: ChannelRow) => (channel.soldAt ? now - channel.soldAt.getTime() : 0);
   const longest = data.waiting.reduce((max, channel) => Math.max(max, waitedMs(channel)), 0);
@@ -44,7 +64,17 @@ export default async function ChannelHandoversPage({ searchParams }: { searchPar
   const profit = data.delivered.reduce((sum, channel) => sum + (channelMoney(channel).profit ?? 0), 0);
 
   const card = (channel: ChannelRow) => (
-    <HandoverCard key={channel.id} t={t} channel={channel} now={now} showMoney={showMoney} isAdmin={viewer.isAdmin} sellerCandidates={candidates.sellerOnly} />
+    <HandoverCard
+      key={channel.id}
+      t={t}
+      channel={channel}
+      now={now}
+      showMoney={showMoney}
+      isAdmin={viewer.isAdmin}
+      sellerCandidates={candidates.sellerOnly}
+      details={details}
+      showDetails={showDetails}
+    />
   );
   const empty = (text: string) => <p className="rounded-xl bg-card/70 p-6 text-center text-muted-foreground ring-1 ring-foreground/10">{text}</p>;
 
@@ -68,6 +98,7 @@ export default async function ChannelHandoversPage({ searchParams }: { searchPar
       <RangePicker t={t} locale={locale} range={range} path="/admin/telegram/handovers" />
 
       <Tabs defaultValue="waiting" className="gap-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
         <TabsList className="w-full group-data-horizontal/tabs:h-auto sm:w-fit">
           <TabsTrigger value="waiting" className="gap-2 px-4 py-2">
             {t("Waiting for handover")}
@@ -82,14 +113,31 @@ export default async function ChannelHandoversPage({ searchParams }: { searchPar
             <Badge variant="outline">{data.refunded.length}</Badge>
           </TabsTrigger>
         </TabsList>
+          <div className="flex items-center gap-2 text-sm">
+            <ArrowDownUpIcon className="size-4 text-muted-foreground" />
+            {(["long", "short"] as const).map((value) => (
+              <LocaleLink
+                key={value}
+                href={sortHref(value)}
+                aria-current={sort === value ? "true" : undefined}
+                className={cn(
+                  "rounded-full px-3 py-1.5 ring-1 transition-colors",
+                  sort === value ? "bg-primary text-primary-foreground ring-primary" : "text-muted-foreground ring-foreground/15 hover:text-foreground"
+                )}
+              >
+                {value === "long" ? t("Longest first") : t("Shortest first")}
+              </LocaleLink>
+            ))}
+          </div>
+        </div>
         <TabsContent value="waiting">
-          {data.waiting.length === 0 ? empty(t("Nobody is waiting for a channel.")) : <ul className="flex flex-col gap-4">{data.waiting.map(card)}</ul>}
+          {data.waiting.length === 0 ? empty(t("Nobody is waiting for a channel.")) : <ul className="flex flex-col gap-4">{ordered(data.waiting).map(card)}</ul>}
         </TabsContent>
         <TabsContent value="delivered">
-          {data.delivered.length === 0 ? empty(t("No channels handed over in this period.")) : <ul className="flex flex-col gap-4">{data.delivered.map(card)}</ul>}
+          {data.delivered.length === 0 ? empty(t("No channels handed over in this period.")) : <ul className="flex flex-col gap-4">{ordered(data.delivered).map(card)}</ul>}
         </TabsContent>
         <TabsContent value="refunded">
-          {data.refunded.length === 0 ? empty(t("No refunds in this period.")) : <ul className="flex flex-col gap-4">{data.refunded.map(card)}</ul>}
+          {data.refunded.length === 0 ? empty(t("No refunds in this period.")) : <ul className="flex flex-col gap-4">{ordered(data.refunded).map(card)}</ul>}
         </TabsContent>
       </Tabs>
     </>

@@ -2110,6 +2110,13 @@ export const am = {
   "{days}d {hours}h": "{days} ቀን {hours} ሰዓት",
   "{hours}h {minutes}m": "{hours} ሰዓት {minutes} ደቂቃ",
   "{minutes}m": "{minutes} ደቂቃ",
+  "No details found in the chat yet.": "በቻቱ ውስጥ እስካሁን ዝርዝር አልተገኘም።",
+  "Bank account": "የባንክ አካውንት",
+  "Channel link": "የቻናሉ ሊንክ",
+  "Payment screenshots": "የክፍያ ስክሪንሹቶች",
+  "We sent": "እኛ የላክነው",
+  "Longest first": "ረጅም የቆዩ መጀመሪያ",
+  "Shortest first": "አጭር የቆዩ መጀመሪያ",
 } as const;
 
 export type MessageKey = keyof typeof am;

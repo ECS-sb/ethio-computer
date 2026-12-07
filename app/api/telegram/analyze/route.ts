@@ -1,6 +1,7 @@
 import type { NextRequest } from "next/server";
 import { analyzePending, countPending } from "@/lib/telegram/analyze";
 import { sendAlertNotifications } from "@/lib/telegram/report";
+import { autoLinkSellers } from "@/lib/telegram/seller-match";
 
 export const maxDuration = 300;
 
@@ -15,6 +16,8 @@ export async function GET(request: NextRequest) {
   const chats = Number.isInteger(requested) && requested > 0 ? Math.min(requested, 150) : 40;
   const result = await analyzePending({ chats });
   if (result.alerts.length > 0) await sendAlertNotifications(result.alerts);
+  // አዲስ የተገኙ ቻናሎች ሻጫቸውን በተላከው ኢሜይል ያገኛሉ።
+  const sellersLinked = await autoLinkSellers().catch(() => 0);
   const pending = await countPending();
-  return Response.json({ receipts: result.receipts, chats: result.chats, alerts: result.alerts.length, pending });
+  return Response.json({ receipts: result.receipts, chats: result.chats, alerts: result.alerts.length, sellersLinked, pending });
 }

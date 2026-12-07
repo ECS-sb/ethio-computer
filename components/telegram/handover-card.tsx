@@ -3,12 +3,15 @@ import { ActionButton } from "@/components/action-form";
 import { LocaleLink } from "@/components/i18n-provider";
 import { candidateLabel } from "@/components/telegram/channel-card";
 import { ChannelLinkDialog } from "@/components/telegram/channel-dialogs";
+import { DetailsReveal } from "@/components/telegram/details-reveal";
 import { HandoverTimer } from "@/components/telegram/handover-timer";
+import { ReceiptZoom } from "@/components/telegram/receipt-zoom";
 import { Badge } from "@/components/ui/badge";
 import { channelHandoverAction } from "@/lib/actions";
 import { formatDateTime, formatPrice } from "@/lib/catalog";
 import type { T } from "@/lib/i18n";
 import { channelMoney } from "@/lib/telegram/channels";
+import type { PersonDetails } from "@/lib/telegram/handover-details";
 import type { ChannelRow } from "@/lib/telegram/queries";
 import { cn } from "@/lib/utils";
 
@@ -16,7 +19,55 @@ function hrefFor(link: string): string {
   return /^https?:\/\//i.test(link) ? link : link.startsWith("@") ? "" : `https://${link}`;
 }
 
-function Person({ t, label, chat, money, moneyLabel, empty, action }: {
+function DetailRow({ label, values, ltr = true }: { label: string; values: string[]; ltr?: boolean }) {
+  if (values.length === 0) return null;
+  return (
+    <div className="flex flex-col gap-0.5">
+      <span className="text-[0.65rem] font-semibold tracking-widest text-muted-foreground uppercase">{label}</span>
+      {values.map((value) => (
+        <span key={value} dir={ltr ? "ltr" : "auto"} className="text-start text-xs break-all select-all">
+          {value}
+        </span>
+      ))}
+    </div>
+  );
+}
+
+function PersonDetailsBody({ t, details, extraLinks }: { t: T; details: PersonDetails | undefined; extraLinks: string[] }) {
+  const links = [...new Set([...extraLinks, ...(details?.links ?? [])])];
+  const empty = !details || (!details.username && !details.phones.length && !details.emails.length && !details.banks.length && !links.length && !details.receipts.length);
+  if (empty) return <p className="text-xs text-muted-foreground">{t("No details found in the chat yet.")}</p>;
+  return (
+    <div className="flex flex-col gap-3">
+      {details.username ? (
+        <a href={`https://t.me/${details.username}`} target="_blank" rel="noreferrer" dir="ltr" className="text-start text-xs font-medium text-primary hover:underline">
+          @{details.username}
+        </a>
+      ) : null}
+      <DetailRow label={t("Phone")} values={details.phones} />
+      <DetailRow label={t("Bank account")} values={details.banks} />
+      <DetailRow label={t("Email")} values={details.emails} />
+      <DetailRow label={t("Channel link")} values={links} />
+      {details.receipts.length > 0 ? (
+        <div className="flex flex-col gap-1.5">
+          <span className="text-[0.65rem] font-semibold tracking-widest text-muted-foreground uppercase">{t("Payment screenshots")}</span>
+          <div className="flex flex-wrap gap-2">
+            {details.receipts.map((receipt) => (
+              <div key={receipt.messageId} className="flex w-24 flex-col gap-1">
+                <ReceiptZoom messageId={receipt.messageId} isImage={receipt.isImage} className="[&_img]:h-24" />
+                <span className="text-[0.65rem] text-muted-foreground">
+                  {receipt.amountEtb === null ? "" : formatPrice(t, receipt.amountEtb)} {receipt.incoming ? "" : `· ${t("We sent")}`}
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function Person({ t, label, chat, money, moneyLabel, empty, action, details, extraLinks = [], showDetails }: {
   t: T;
   label: string;
   chat: { id: string; name: string } | null;
@@ -24,16 +75,26 @@ function Person({ t, label, chat, money, moneyLabel, empty, action }: {
   moneyLabel: string;
   empty: string;
   action?: React.ReactNode;
+  details?: PersonDetails;
+  extraLinks?: string[];
+  showDetails: boolean;
 }) {
+  const name = chat ? (
+    <LocaleLink href={`/admin/telegram/${chat.id}`} className="truncate font-semibold hover:text-primary hover:underline">
+      {chat.name}
+    </LocaleLink>
+  ) : (
+    <span className="text-muted-foreground">{empty}</span>
+  );
   return (
-    <div className="flex min-w-0 flex-1 flex-col gap-1 rounded-xl bg-foreground/[0.03] p-4 ring-1 ring-foreground/10">
+    <div className="flex min-w-0 flex-1 flex-col gap-1 self-stretch rounded-xl bg-foreground/[0.03] p-4 ring-1 ring-foreground/10">
       <span className="text-[0.65rem] font-semibold tracking-widest text-muted-foreground uppercase">{label}</span>
-      {chat ? (
-        <LocaleLink href={`/admin/telegram/${chat.id}`} className="truncate font-semibold hover:text-primary hover:underline">
-          {chat.name}
-        </LocaleLink>
+      {chat && showDetails ? (
+        <DetailsReveal header={name}>
+          <PersonDetailsBody t={t} details={details} extraLinks={extraLinks} />
+        </DetailsReveal>
       ) : (
-        <span className="text-muted-foreground">{empty}</span>
+        name
       )}
       <span className="text-xs text-muted-foreground">
         {moneyLabel}: <span className="font-semibold text-foreground">{money === null ? "—" : formatPrice(t, money)}</span>
@@ -54,6 +115,8 @@ export function HandoverCard({
   showMoney,
   isAdmin,
   sellerCandidates,
+  details,
+  showDetails,
 }: {
   t: T;
   channel: ChannelRow;
@@ -61,6 +124,8 @@ export function HandoverCard({
   showMoney: boolean;
   isAdmin: boolean;
   sellerCandidates: ChannelRow[];
+  details: Map<string, PersonDetails>;
+  showDetails: boolean;
 }) {
   const money = channelMoney(channel);
   const inMoney = channel.buyerPaidEtb ?? channel.salePrice;
@@ -115,9 +180,18 @@ export function HandoverCard({
         </div>
       </div>
 
-      <div className="flex flex-col items-stretch gap-2 sm:flex-row sm:items-center">
-        <Person t={t} label={t("Buyer")} chat={channel.buyerChat} money={inMoney} moneyLabel={t("Money in")} empty={t("Not linked yet")} />
-        <ArrowLeftRightIcon className="size-5 shrink-0 self-center text-primary" />
+      <div className="flex flex-col items-stretch gap-2 sm:flex-row sm:items-start">
+        <Person
+          t={t}
+          label={t("Buyer")}
+          chat={channel.buyerChat}
+          money={inMoney}
+          moneyLabel={t("Money in")}
+          empty={t("Not linked yet")}
+          details={channel.buyerChat ? details.get(channel.buyerChat.id) : undefined}
+          showDetails={showDetails}
+        />
+        <ArrowLeftRightIcon className="size-5 shrink-0 self-center text-primary sm:mt-8 sm:self-start" />
         <Person
           t={t}
           label={t("Seller")}
@@ -125,6 +199,9 @@ export function HandoverCard({
           money={showMoney ? outMoney : null}
           moneyLabel={t("Sent to seller")}
           empty={t("Not linked yet")}
+          details={channel.sellerChat ? details.get(channel.sellerChat.id) : undefined}
+          extraLinks={channel.link ? [channel.link] : []}
+          showDetails={showDetails}
           action={
             !channel.sellerChat ? (
               <ChannelLinkDialog channelId={channel.id} needs="seller" candidates={sellerCandidates.map((item) => ({ id: item.id, label: candidateLabel(t, item) }))} />
