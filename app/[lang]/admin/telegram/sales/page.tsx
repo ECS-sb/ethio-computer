@@ -71,7 +71,7 @@ export default async function AdminTelegramSalesPage({ searchParams }: { searchP
       {/* የሽያጩ ትርፍ፦ ከቻናሎቹ (ከሻጭ የተገዛበትና ለገዢ የተሸጠበት ልዩነት) እና ከጸደቁ ክፍያዎች፣ ተመላሹ ተቀንሶ። ዝርዝሩ በ"ቻናሎችና ትርፍ" ገጽ። */}
       {data && paid ? (
         <LocaleLink
-          href="/admin/telegram/channels"
+          href="/admin/telegram/handovers"
           className="flex flex-wrap items-center justify-between gap-4 rounded-xl bg-card/70 p-6 ring-1 ring-foreground/10 transition-colors hover:ring-primary/50"
         >
           <span className="flex flex-col gap-1">
@@ -87,7 +87,7 @@ export default async function AdminTelegramSalesPage({ searchParams }: { searchP
             {" · "}
             {t("Refunded")}: <span className="font-semibold text-foreground">{formatPrice(t, data.channels.refunded + paid.refunded)}</span>
           </span>
-          <span className="text-sm font-medium text-primary">{t("Channels & profit")} →</span>
+          <span className="text-sm font-medium text-primary">{t("Channel handovers")} →</span>
         </LocaleLink>
       ) : null}
 

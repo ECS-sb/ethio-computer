@@ -2117,6 +2117,12 @@ export const am = {
   "We sent": "እኛ የላክነው",
   "Longest first": "ረጅም የቆዩ መጀመሪያ",
   "Shortest first": "አጭር የቆዩ መጀመሪያ",
+  "Channels bought from sellers and sold to buyers, in one place. The clock runs from the moment the buyer paid until they finish taking over the account. Found by AI from the chats; prices you edit are kept.": "ከሻጮች የተገዙና ለገዢዎች የተሸጡ ቻናሎች በአንድ ቦታ። ሰዓቱ ገዢው ብር ካስገባበት ጊዜ ጀምሮ አካውንቱን ተረክቦ እስኪጨርስ ይቆጠራል። AI ከቻቶቹ ያገኘው ነው፤ እርስዎ ያስተካከሉት ዋጋ አይቀየርም።",
+  "In negotiation": "በድርድር ላይ",
+  "Buyer and seller details": "የገዢውና የሻጩ ዝርዝር",
+  "Add the price it was bought for": "የተገዛበትን ዋጋ ያስገቡ",
+  "Last message {time}": "የመጨረሻ መልዕክት፦ {time}",
+  "Analytics": "አናሊቲክስ",
 } as const;
 
 export type MessageKey = keyof typeof am;

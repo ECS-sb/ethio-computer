@@ -47,11 +47,11 @@ export default async function AdminTelegramChannelPage({ params }: { params: Pro
       <div className="flex items-center gap-2">
         {/* የ"ቻናሎችና ትርፍ" ገጽ ትርፍ ማየት ለሚችሉ ብቻ ነው፤ ሌሎቹ ወደ ቻቶቹ ይመለሳሉ። */}
         <LocaleLink
-          href={viewer.can.profit ? "/admin/telegram/channels" : "/admin/telegram"}
+          href="/admin/telegram/handovers"
           className="flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
         >
           <ArrowLeftIcon className="size-4" />
-          {viewer.can.profit ? t("All channels") : t("Back to chats")}
+          {t("All channels")}
         </LocaleLink>
         <h1 className="sr-only">{channel.title}</h1>
       </div>

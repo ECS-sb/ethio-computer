@@ -7,7 +7,6 @@ import {
   BadgeCheckIcon,
   BadgeDollarSignIcon,
   BriefcaseIcon,
-  ChartNoAxesCombinedIcon,
   ChevronDownIcon,
   CreditCardIcon,
   ChevronLeftIcon,
@@ -81,7 +80,6 @@ const sections: Section[] = [
       { href: "/admin/telegram", label: "Chats", icon: MessageCircleIcon },
       { href: "/admin/telegram/sales", label: "Telegram sales", icon: BadgeDollarSignIcon },
       { href: "/admin/telegram/handovers", label: "Channel handovers", icon: HandshakeIcon },
-      { href: "/admin/telegram/channels", label: "Channels & profit", icon: ChartNoAxesCombinedIcon },
     ],
   },
   {
@@ -99,7 +97,7 @@ const sections: Section[] = [
 const allItems = [home, ...sections.flatMap((section) => section.items)];
 
 // ንዑስ ገጾቻቸው (ለምሳሌ /admin/telegram/{id}) ሲከፈቱም የሚበሩ።
-const withSubpages = new Set(["/admin/telegram", SCHOOL_INBOX, "/admin/telegram/channels", "/admin/talent", "/admin/electronics", SCHOOL_ANALYTICS]);
+const withSubpages = new Set(["/admin/telegram", SCHOOL_INBOX, "/admin/talent", "/admin/electronics", SCHOOL_ANALYTICS]);
 
 /** የሽያጩና የትምህርት ቤቱ ቴሌግራም አንድ ገጽ ናቸው (በ?category= ይለያሉ)፤ የራሱ ሊንክ ያለው ንዑስ ገጽ የወላጁን አያበራም። */
 function isActive(item: Item, pathname: string, category: string): boolean {

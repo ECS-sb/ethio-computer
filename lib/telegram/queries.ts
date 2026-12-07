@@ -115,10 +115,11 @@ export async function getTelegramChannels(since: Date) {
 }
 
 /**
- * የቻናል ርክክብ ገጽ፦ ገዢው የከፈለባቸው ቻናሎች። ርክክብ የሚጠበቁት (PAID) ሁሉም፤ የተጠናቀቁና የተመለሱት በተመረጠው ጊዜ ውስጥ የከፈሉት።
+ * የቻናሎች ገጽ (ርክክብና ትርፍ በአንድ)፦ በድርድር ላይ ያሉ (በተመረጠው ጊዜ እንቅስቃሴ የነበራቸው)፣ ርክክብ የሚጠበቁ (PAID፣ ሁሉም)፣
+ * የተረከቡና የተመለሱ (በተመረጠው ጊዜ የከፈሉ)። ትርፉ የሚቆጠረው በተመረጠው ጊዜ ገዢው በከፈለባቸው ላይ ነው።
  */
 export async function getChannelHandovers(range: { from: Date; to: Date }) {
-  const [waiting, finished] = await Promise.all([
+  const [waiting, finished, open] = await Promise.all([
     db.telegramChannel.findMany({ where: { saleStatus: "PAID" }, orderBy: [{ soldAt: "asc" }], take: 300, select: channelSelect }),
     db.telegramChannel.findMany({
       where: { saleStatus: { in: ["DELIVERED", "REFUNDED"] }, OR: [{ soldAt: { gte: range.from, lt: range.to } }, { soldAt: null, lastActivityAt: { gte: range.from, lt: range.to } }] },
@@ -126,11 +127,21 @@ export async function getChannelHandovers(range: { from: Date; to: Date }) {
       take: 300,
       select: channelSelect,
     }),
+    db.telegramChannel.findMany({
+      where: { lastActivityAt: { gte: range.from, lt: range.to }, OR: [{ saleStatus: null }, { saleStatus: { in: ["NEGOTIATING", "AGREED"] } }] },
+      orderBy: [{ lastActivityAt: "desc" }],
+      take: 300,
+      select: channelSelect,
+    }),
   ]);
+  const inRange = (channel: { soldAt: Date | null }) => channel.soldAt !== null && channel.soldAt >= range.from && channel.soldAt < range.to;
   return {
+    open,
     waiting,
     delivered: finished.filter((channel) => channel.saleStatus === "DELIVERED"),
     refunded: finished.filter((channel) => channel.saleStatus === "REFUNDED"),
+    /** ትርፍ የሚቆጠርባቸው፦ በተመረጠው ጊዜ ገዢው የከፈለባቸው (ርክክብ የሚጠብቁትን ጨምሮ) */
+    sold: [...waiting.filter(inRange), ...finished.filter(inRange)],
   };
 }
 
