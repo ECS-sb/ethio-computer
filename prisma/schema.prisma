@@ -649,35 +649,39 @@ model TelegramStaff {
 /// ድርጅቱ ከሻጭ ወስዶ ለገዢ የሚሸጠው ቻናል ወይም አካውንት፦ ከማን በስንት እንደተገዛ፣ ለማን በስንት እንደተሸጠ፣ ተመላሽ ብር እና ትርፉ።
 /// AI ከቻቶቹ ይሞላዋል፤ ሰራተኛ በእጅ ያስተካከላቸው መስኮች (lockedFields) በAI አይቀየሩም።
 model TelegramChannel {
-  id              String                 @id @default(cuid())
-  platform        String
+  id                String                 @id @default(cuid())
+  platform          String
   /// የቻናሉ ሊንክ ወይም @username በአንድ ቅርጽ (ለምሳሌ "tiktok:@abebe")፤ የሻጩንና የገዢውን ቻት የሚያገናኘው ይህ ነው።
-  key             String?                @unique
-  link            String?
-  title           String
-  sellerChatId    String?
-  sellerChat      TelegramChat?          @relation("ChannelSeller", fields: [sellerChatId], references: [id], onDelete: SetNull)
+  key               String?                @unique
+  link              String?
+  title             String
+  sellerChatId      String?
+  sellerChat        TelegramChat?          @relation("ChannelSeller", fields: [sellerChatId], references: [id], onDelete: SetNull)
   /// ከሻጩ ጋር የተስማማንበት ዋጋ እና በእርግጥ የተከፈለው
-  purchasePrice   Int?
-  paidToSellerEtb Int?
-  sourceStatus    TelegramChannelStatus?
-  buyerChatId     String?
-  buyerChat       TelegramChat?          @relation("ChannelBuyer", fields: [buyerChatId], references: [id], onDelete: SetNull)
+  purchasePrice     Int?
+  paidToSellerEtb   Int?
+  sourceStatus      TelegramChannelStatus?
+  buyerChatId       String?
+  buyerChat         TelegramChat?          @relation("ChannelBuyer", fields: [buyerChatId], references: [id], onDelete: SetNull)
   /// ከገዢው ጋር የተስማማንበት ዋጋ፣ የከፈለው እና የተመለሰለት ብር
-  salePrice       Int?
-  buyerPaidEtb    Int?
-  refundedEtb     Int                    @default(0)
-  saleStatus      TelegramChannelStatus?
-  /// ገዢው የከፈለበት (ሽያጩ የተቆጠረበት) ጊዜ
-  soldAt          DateTime?
-  lockedFields    String[]               @default([])
-  lastActivityAt  DateTime
-  createdAt       DateTime               @default(now())
-  updatedAt       DateTime               @updatedAt
+  salePrice         Int?
+  buyerPaidEtb      Int?
+  refundedEtb       Int                    @default(0)
+  saleStatus        TelegramChannelStatus?
+  /// ገዢው የከፈለበት (ሽያጩ የተቆጠረበት) ጊዜ፤ የርክክቡ ሰዓት ቆጣሪ ከዚህ ይጀምራል
+  soldAt            DateTime?
+  /// ሰራተኛው "በሂደት ላይ" ያለበት ጊዜ እና ገዢው አካውንቱን ተረክቦ የጨረሰበት ጊዜ
+  handoverStartedAt DateTime?
+  deliveredAt       DateTime?
+  lockedFields      String[]               @default([])
+  lastActivityAt    DateTime
+  createdAt         DateTime               @default(now())
+  updatedAt         DateTime               @updatedAt
 
   @@index([sellerChatId])
   @@index([buyerChatId])
   @@index([soldAt])
+  @@index([saleStatus])
   @@map("telegram_channel")
 }
 

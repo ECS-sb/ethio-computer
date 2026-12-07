@@ -14,6 +14,7 @@ import {
   ChevronRightIcon,
   FlagIcon,
   GraduationCapIcon,
+  HandshakeIcon,
   KeyRoundIcon,
   LayoutDashboardIcon,
   ListChecksIcon,
@@ -79,6 +80,7 @@ const sections: Section[] = [
     items: [
       { href: "/admin/telegram", label: "Chats", icon: MessageCircleIcon },
       { href: "/admin/telegram/sales", label: "Telegram sales", icon: BadgeDollarSignIcon },
+      { href: "/admin/telegram/handovers", label: "Channel handovers", icon: HandshakeIcon },
       { href: "/admin/telegram/channels", label: "Channels & profit", icon: ChartNoAxesCombinedIcon },
     ],
   },

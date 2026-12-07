@@ -71,6 +71,8 @@ export const channelSelect = {
   refundedEtb: true,
   saleStatus: true,
   soldAt: true,
+  handoverStartedAt: true,
+  deliveredAt: true,
   lastActivityAt: true,
   lockedFields: true,
   sellerChat: { select: { id: true, name: true } },
@@ -110,6 +112,26 @@ export async function getTelegramChannels(since: Date) {
     take: 500,
     select: channelSelect,
   });
+}
+
+/**
+ * የቻናል ርክክብ ገጽ፦ ገዢው የከፈለባቸው ቻናሎች። ርክክብ የሚጠበቁት (PAID) ሁሉም፤ የተጠናቀቁና የተመለሱት በተመረጠው ጊዜ ውስጥ የከፈሉት።
+ */
+export async function getChannelHandovers(range: { from: Date; to: Date }) {
+  const [waiting, finished] = await Promise.all([
+    db.telegramChannel.findMany({ where: { saleStatus: "PAID" }, orderBy: [{ soldAt: "asc" }], take: 300, select: channelSelect }),
+    db.telegramChannel.findMany({
+      where: { saleStatus: { in: ["DELIVERED", "REFUNDED"] }, OR: [{ soldAt: { gte: range.from, lt: range.to } }, { soldAt: null, lastActivityAt: { gte: range.from, lt: range.to } }] },
+      orderBy: [{ soldAt: "desc" }],
+      take: 300,
+      select: channelSelect,
+    }),
+  ]);
+  return {
+    waiting,
+    delivered: finished.filter((channel) => channel.saleStatus === "DELIVERED"),
+    refunded: finished.filter((channel) => channel.saleStatus === "REFUNDED"),
+  };
 }
 
 export async function getTelegramChat(id: string) {

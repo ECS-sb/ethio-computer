@@ -40,7 +40,11 @@ function sideData(side: Side, chatId: string, item: AiChannel, at: Date, row: Te
     set("buyerPaidEtb", paid);
     set("refundedEtb", refunded);
     set("saleStatus", item.status);
-    if (!locked.has("saleStatus")) data.soldAt = REALIZED.has(item.status) ? (row?.soldAt ?? at) : null;
+    if (!locked.has("saleStatus")) {
+      data.soldAt = REALIZED.has(item.status) ? (row?.soldAt ?? at) : null;
+      // ገዢው አካውንቱን ተረክቦ ማለቁን AI ካየ፣ የርክክቡ ቆጣሪ በዚያ መልዕክት ሰዓት ይቆማል።
+      data.deliveredAt = item.status === "DELIVERED" ? (row?.deliveredAt ?? at) : null;
+    }
     if (item.description.trim() && (!row || row.title === row.platform)) set("title", item.description.trim().slice(0, 200));
   }
   if (!row || at > row.lastActivityAt) data.lastActivityAt = at;
@@ -152,7 +156,9 @@ export async function editChannel(id: string, edit: ChannelEdit) {
     where: { id },
     data: {
       ...Object.fromEntries(changed.map((field) => [field, edit[field]])),
-      ...(changed.includes("saleStatus") ? { soldAt: saleRealized ? (row.soldAt ?? new Date()) : null } : {}),
+      ...(changed.includes("saleStatus")
+        ? { soldAt: saleRealized ? (row.soldAt ?? new Date()) : null, deliveredAt: edit.saleStatus === "DELIVERED" ? (row.deliveredAt ?? new Date()) : null }
+        : {}),
       lockedFields: [...new Set([...row.lockedFields, ...changed])],
     },
   });
@@ -227,6 +233,41 @@ export async function addChannel(chatId: string, side: Side, input: { platform: 
     lockedFields: ["title", priceField, "manual"],
   } as Prisma.TelegramChannelUncheckedCreateInput;
   await db.telegramChannel.create({ data });
+}
+
+// ---- የቻናል ርክክብ፦ ገዢው ከከፈለበት ሰዓት ጀምሮ አካውንቱን ተረክቦ እስኪጨርስ
+
+export type HandoverStep = "progress" | "done" | "refund" | "reopen";
+
+/**
+ * progress፦ ሰራተኛው ርክክቡን ጀምሯል። done፦ ገዢው ተረክቦ ጨርሷል (ቆጣሪው ይቆማል)። refund፦ የከፈለው ሙሉ ብር ተመልሷል።
+ * reopen፦ በስህተት የተጫነውን መልሶ ወደ "ከፍሏል፣ ርክክብ ይጠበቃል" ይመልሳል። ሁሉም መስኮቹን ይቆልፋሉ (AI አይቀይራቸውም)።
+ */
+export async function handoverStep(id: string, step: HandoverStep, now = new Date()) {
+  const row = await db.telegramChannel.findUniqueOrThrow({ where: { id } });
+  const lock = (fields: string[]) => [...new Set([...row.lockedFields, ...fields])];
+  if (step === "progress") {
+    if (row.saleStatus !== "PAID") throw new Error("Only paid channels can be handed over.");
+    await db.telegramChannel.update({ where: { id }, data: { handoverStartedAt: row.handoverStartedAt ?? now, lockedFields: lock(["handover"]) } });
+  } else if (step === "done") {
+    if (row.saleStatus !== "PAID") throw new Error("Only paid channels can be handed over.");
+    await db.telegramChannel.update({
+      where: { id },
+      data: { saleStatus: "DELIVERED", deliveredAt: now, handoverStartedAt: row.handoverStartedAt ?? now, lockedFields: lock(["saleStatus", "handover"]) },
+    });
+  } else if (step === "refund") {
+    if (row.saleStatus !== "PAID" && row.saleStatus !== "DELIVERED") throw new Error("Only paid channels can be refunded.");
+    await db.telegramChannel.update({
+      where: { id },
+      data: { saleStatus: "REFUNDED", deliveredAt: null, refundedEtb: row.buyerPaidEtb ?? row.salePrice ?? 0, lockedFields: lock(["saleStatus", "refundedEtb", "handover"]) },
+    });
+  } else {
+    if (row.saleStatus !== "DELIVERED" && row.saleStatus !== "REFUNDED") return;
+    await db.telegramChannel.update({
+      where: { id },
+      data: { saleStatus: "PAID", deliveredAt: null, refundedEtb: 0, soldAt: row.soldAt ?? now, lockedFields: lock(["saleStatus", "refundedEtb", "handover"]) },
+    });
+  }
 }
 
 export async function deleteChannel(id: string) {

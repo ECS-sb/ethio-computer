@@ -447,6 +447,18 @@ export async function addTelegramChannelAction(data: FormData): Promise<ActionRe
   return run("Channel added.", () => channels.addChannel(chatId, side, input));
 }
 
+/** የቻናል ርክክብ አዝራሮች፦ "በሂደት ላይ" እና "ተረክቧል" የሽያጭ ቡድኑ፤ ተመላሽና መልሶ መክፈት አድሚኑ ብቻ። */
+export async function channelHandoverAction(data: FormData): Promise<ActionResult> {
+  const parsed = z.object({ id, step: z.enum(["progress", "done", "refund", "reopen"]) }).safeParse({ id: field(data, "id"), step: field(data, "step") });
+  if (!parsed.success) return INVALID;
+  const viewer = await getTelegramViewer();
+  if (!viewer?.can.chats || !viewer.can.salesAccount || !viewer.can.channels) return NOT_ALLOWED;
+  const { step } = parsed.data;
+  if ((step === "refund" || step === "reopen") && !viewer.isAdmin) return NOT_ALLOWED;
+  const message = step === "progress" ? "Marked as in progress." : step === "done" ? "Marked as handed over." : step === "refund" ? "Marked as refunded." : "Moved back to waiting.";
+  return run(message, () => channels.handoverStep(parsed.data.id, step));
+}
+
 export async function deleteTelegramChannelAction(data: FormData): Promise<ActionResult> {
   await requireAdmin();
   const parsed = id.safeParse(field(data, "id"));
