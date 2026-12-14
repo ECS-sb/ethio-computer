@@ -15,6 +15,7 @@ import {
   GraduationCapIcon,
   HandshakeIcon,
   KeyRoundIcon,
+  LockIcon,
   LayoutDashboardIcon,
   ListChecksIcon,
   MegaphoneIcon,
@@ -38,7 +39,7 @@ import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { stripLocale } from "@/lib/i18n";
 import type { MessageKey } from "@/lib/messages";
-import { SCHOOL_ANALYTICS, SCHOOL_INBOX, SCHOOL_MARKETING } from "@/lib/telegram/permissions";
+import { PERSONAL_INBOX, SCHOOL_ANALYTICS, SCHOOL_INBOX, SCHOOL_MARKETING } from "@/lib/telegram/permissions";
 import { cn } from "@/lib/utils";
 
 export const SIDEBAR_COOKIE = "admin_nav";
@@ -91,13 +92,15 @@ const sections: Section[] = [
       { href: SCHOOL_MARKETING, label: "Telegram marketing", icon: MegaphoneIcon },
     ],
   },
+  // የአድሚኑ የግል ቴሌግራም አካውንቶች፦ በሰራተኞች ገጾች (staffPages) ውስጥ ስለሌለ ሰራተኞች አያዩትም።
+  { title: "Personal", icon: LockIcon, items: [{ href: PERSONAL_INBOX, label: "Personal Telegram", icon: MessageCircleIcon }] },
   { title: "Account", icon: UserIcon, items: [{ href: "/admin/password", label: "Change password", icon: KeyRoundIcon, staffOnly: true }] },
 ];
 
 const allItems = [home, ...sections.flatMap((section) => section.items)];
 
 // ንዑስ ገጾቻቸው (ለምሳሌ /admin/telegram/{id}) ሲከፈቱም የሚበሩ።
-const withSubpages = new Set(["/admin/telegram", SCHOOL_INBOX, "/admin/talent", "/admin/electronics", SCHOOL_ANALYTICS]);
+const withSubpages = new Set(["/admin/telegram", SCHOOL_INBOX, PERSONAL_INBOX, "/admin/talent", "/admin/electronics", SCHOOL_ANALYTICS]);
 
 /** የሽያጩና የትምህርት ቤቱ ቴሌግራም አንድ ገጽ ናቸው (በ?category= ይለያሉ)፤ የራሱ ሊንክ ያለው ንዑስ ገጽ የወላጁን አያበራም። */
 function isActive(item: Item, pathname: string, category: string): boolean {

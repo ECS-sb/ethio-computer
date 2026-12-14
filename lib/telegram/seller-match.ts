@@ -48,7 +48,7 @@ export async function autoLinkSellers(now = new Date()): Promise<number> {
     }
     for (const [email, lastSent] of emails) {
       const from = await db.telegramMessage.findMany({
-        where: { direction: "IN", chatId: { not: buyerChatId }, text: { contains: email, mode: "insensitive" }, sentAt: { gte: since, lte: lastSent } },
+        where: { direction: "IN", chatId: { not: buyerChatId }, chat: { connection: { category: { not: "PERSONAL" } } }, text: { contains: email, mode: "insensitive" }, sentAt: { gte: since, lte: lastSent } },
         select: { chatId: true },
         distinct: ["chatId"],
         take: 5,

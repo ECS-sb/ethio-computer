@@ -489,6 +489,8 @@ enum TelegramAlertSeverity {
 enum TelegramAccountCategory {
   SALES
   SCHOOL
+  /// የአድሚኑ የግል አካውንቶች፦ አድሚኑ ብቻ ያያቸዋል፤ AI አይተነትናቸውም፣ ማስጠንቀቂያም አይፈጥሩም።
+  PERSONAL
 }
 
 /// የወጪ መልዕክቱን ማን እንደላከ እንዴት እንደታወቀ፦ WEB ከዌብሳይቱ (እርግጠኛ)፣ SIGNATURE በፊርማው፣ CHAT_OWNER ተማሪው በተመደበለት ሰራተኛ፣
@@ -505,6 +507,8 @@ enum TelegramStaffSource {
 model TelegramConnection {
   id            String                  @id
   category      TelegramAccountCategory @default(SALES)
+  /// አድሚኑ የሰጠው ስም (ለምሳሌ "ET Personal")
+  label         String?
   ownerId       BigInt
   ownerChatId   BigInt
   ownerName     String

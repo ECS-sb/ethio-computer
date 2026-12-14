@@ -18,6 +18,8 @@ export const PERMISSIONS = [
   { id: "users", group: "market", label: "See and suspend users", hint: "The user list with wallet balances, suspending users and the verified badge.", defaultOn: false },
   { id: "salesAccount", group: "accounts", label: "Sales Telegram", hint: "Chats of the account that sells social media accounts.", defaultOn: true },
   { id: "schoolAccount", group: "accounts", label: "School Telegram", hint: "Chats of the Ethio Computer School (e-learning) account.", defaultOn: false },
+  // የአድሚኑ የግል አካውንቶች፦ ለሰራተኞች አይታይም፣ አይበራምም (resolvePermissions ሁልጊዜ false ያደርገዋል)።
+  { id: "personalAccount", group: "adminOnly", label: "Personal Telegram", hint: "Your own personal Telegram accounts. Only you see them.", defaultOn: false },
   { id: "chats", group: "telegram", label: "Read chats", hint: "Without this the staff member can't open the Telegram page at all.", defaultOn: true },
   { id: "customerDetails", group: "telegram", label: "See customer details", hint: "Phone numbers, emails and accounts in the eye window.", defaultOn: true },
   { id: "aiSummary", group: "telegram", label: "See AI summaries and deals", hint: "What happened in the chat and the deals AI found.", defaultOn: true },
@@ -29,7 +31,7 @@ export const PERMISSIONS = [
   { id: "alerts", group: "telegram", label: "See alerts and deleted messages", hint: "Side-deal alerts, deleted messages and text before edits.", defaultOn: false },
   { id: "schoolAnalytics", group: "telegram", label: "See school analytics", hint: "Each staff member's replies, registrations, money and receipts on the School Telegram.", defaultOn: false },
   { id: "marketing", group: "telegram", label: "Send marketing messages", hint: "Student groups, the follow-up list, and sending one message to many students.", defaultOn: false },
-] as const satisfies readonly { id: string; group: "market" | "accounts" | "telegram"; label: MessageKey; hint: MessageKey; defaultOn: boolean }[];
+] as const satisfies readonly { id: string; group: "market" | "accounts" | "telegram" | "adminOnly"; label: MessageKey; hint: MessageKey; defaultOn: boolean }[];
 
 export type Permission = (typeof PERMISSIONS)[number]["id"];
 export type Permissions = Record<Permission, boolean>;
@@ -38,15 +40,23 @@ export type Permissions = Record<Permission, boolean>;
 export const SCHOOL_INBOX = "/admin/telegram?category=school";
 export const SCHOOL_ANALYTICS = "/admin/telegram/school";
 export const SCHOOL_MARKETING = "/admin/telegram/school/marketing";
+/** የአድሚኑ የግል ቴሌግራም ዝርዝር (ለአድሚኑ ብቻ)። */
+export const PERSONAL_INBOX = "/admin/telegram?category=personal";
 
+/** ሰራተኛ ሊበራለት የሚችል ፈቃድ (የአድሚኑ ብቻ የሆኑት አይቆጠሩም)። */
 export function isPermission(value: string): value is Permission {
-  return PERMISSIONS.some((permission) => permission.id === value);
+  return PERMISSIONS.some((permission) => permission.id === value && permission.group !== "adminOnly");
 }
 
 /** ከdatabase የመጣውን JSON ያነባል፤ ያልተቀመጠ ፈቃድ ነባሪውን ይወስዳል (አዲስ ፈቃድ ሲጨመርም ይሰራል)። */
 export function resolvePermissions(json: unknown): Permissions {
   const stored = json && typeof json === "object" ? (json as Record<string, unknown>) : {};
-  return Object.fromEntries(PERMISSIONS.map((permission) => [permission.id, typeof stored[permission.id] === "boolean" ? stored[permission.id] : permission.defaultOn])) as Permissions;
+  return Object.fromEntries(
+    PERMISSIONS.map((permission) => [
+      permission.id,
+      permission.group === "adminOnly" ? false : typeof stored[permission.id] === "boolean" ? stored[permission.id] : permission.defaultOn,
+    ])
+  ) as Permissions;
 }
 
 export const ALL_PERMISSIONS = Object.fromEntries(PERMISSIONS.map((permission) => [permission.id, true])) as Permissions;

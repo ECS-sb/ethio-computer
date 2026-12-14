@@ -95,8 +95,10 @@ export async function getInbox(params: InboxParams, period: PeriodId, category: 
   const connections = await db.telegramConnection.findMany({
     where: { category: toDbCategory(category) },
     orderBy: { createdAt: "asc" },
-    select: { id: true, ownerName: true, ownerUsername: true, isEnabled: true },
+    select: { id: true, ownerName: true, ownerUsername: true, isEnabled: true, label: true },
   });
+  // አድሚኑ ስም ከሰጠው (ለምሳሌ "ET Personal") በዝርዝሩ ውስጥ ያ ይታያል።
+  const nameOf = (connection: { ownerName: string; label: string | null }) => connection.label ?? connection.ownerName;
   const ids = connections.map((connection) => connection.id);
   const accounts = params.account && ids.includes(params.account) ? [params.account] : ids;
   const byAccount: Prisma.TelegramChatWhereInput = { connectionId: { in: accounts } };
@@ -118,7 +120,7 @@ export async function getInbox(params: InboxParams, period: PeriodId, category: 
         lastDirection: true,
         lastInboundAt: true,
         profile: true,
-        connection: { select: { ownerName: true } },
+        connection: { select: { ownerName: true, label: true } },
         messages: { orderBy: [{ sentAt: "desc" }, { messageId: "desc" }], take: 1, select: { text: true, mediaType: true, direction: true, deletedAt: true } },
         deals: { orderBy: { dealAt: "desc" }, take: 1, select: { kind: true, status: true, amountEtb: true, item: true, paidToCompany: true } },
         alerts: { where: { resolved: false }, orderBy: { createdAt: "desc" }, take: 1, select: { type: true, evidence: true, messageId: true } },
@@ -134,9 +136,9 @@ export async function getInbox(params: InboxParams, period: PeriodId, category: 
 
   return {
     category,
-    connections,
+    connections: connections.map((connection) => ({ ...connection, ownerName: nameOf(connection) })),
     counts,
-    chats: chats.map((chat) => ({ ...chat, waitingCount: waiting.get(chat.id) ?? 0 })),
+    chats: chats.map((chat) => ({ ...chat, connection: { ownerName: nameOf(chat.connection) }, waitingCount: waiting.get(chat.id) ?? 0 })),
     truncated: chats.length === INBOX_LIMIT,
     period: { id: period, ...stats, alerts: periodAlerts },
   };

@@ -143,6 +143,8 @@ export function canHoldReceipt(mediaType: string | null, mimeType: string | null
 async function saveMessage(message: TgMessage, isEdit: boolean, options: { skipDetection?: boolean } = {}): Promise<SavedMessage> {
   if (!message.business_connection_id) return { alerts: [], receiptCandidate: null, mediaCopy: null };
   const connection = await ensureConnection(message.business_connection_id);
+  // የአድሚኑ የግል አካውንት፦ መልዕክቶቹ ይቀመጣሉ፤ ግን ማስጠንቀቂያ፣ የሰራተኛ ቆጠራ እና የደረሰኝ ንባብ የለም።
+  const personal = connection.category === "PERSONAL";
   const viaBot = Boolean(message.sender_business_bot);
   const outgoing = viaBot || (message.from !== undefined && BigInt(message.from.id) === connection.ownerId);
   const direction = outgoing ? "OUT" : "IN";
@@ -200,18 +202,18 @@ async function saveMessage(message: TgMessage, isEdit: boolean, options: { skipD
   } else {
     // Telegram አንድን update ደግሞ ሊልክ ስለሚችል upsert ነው።
     row = await db.telegramMessage.upsert({ where: key, create: base, update: {}, select: { id: true, relayedFromId: true } });
-    // ከስልክ የተላከ መልዕክት የትኛው ሰራተኛ እንደላከው (በፊርማ፣ በተመደበው ሰራተኛ ወይም በስራ ሰዓት)።
-    if (outgoing) await attributeMessage(row.id).catch((error) => console.error("telegram attribution failed:", error));
+    // ከስልክ የተላከ መልዕክት የትኛው ሰራተኛ እንደላከው (በፊርማ፣ በተመደበው ሰራተኛ ወይም በስራ ሰዓት)። የግል አካውንቱን አድሚኑ ራሱ ነው የሚጽፈው።
+    if (outgoing && !personal) await attributeMessage(row.id).catch((error) => console.error("telegram attribution failed:", error));
   }
   // ከሻጩ ወደ ገዢው የተላለፈ መልዕክት (ኮድ፣ ኢሜይል…) የሰራተኛ ሽሽጥ ስላልሆነ አይፈተሽም።
-  const relayed = Boolean(options.skipDetection || row.relayedFromId);
+  const relayed = Boolean(options.skipDetection || row.relayedFromId || personal);
 
   await updateChatDetails(chat, content, outgoing);
   // ፎቶው ቢሰረዝም እንዲታይ ቅጂው ወዲያውኑ ይቀመጣል (ከሁለቱም ወገን)።
   const mediaCopy = !isEdit && mediaKind(content.mediaType, content.mimeType) === "image" ? row.id : null;
 
   if (!outgoing) {
-    const receiptCandidate = !isEdit && canHoldReceipt(content.mediaType, content.mimeType) ? row.id : null;
+    const receiptCandidate = !isEdit && !personal && canHoldReceipt(content.mediaType, content.mimeType) ? row.id : null;
     return { alerts: [], receiptCandidate, mediaCopy };
   }
   if (relayed) return { alerts: [], receiptCandidate: null, mediaCopy };
@@ -242,6 +244,7 @@ async function saveDeletion(deleted: TgBusinessMessagesDeleted): Promise<NewAler
   if (rows.length > 0) {
     await db.telegramMessage.updateMany({ where: { id: { in: rows.map((row) => row.id) }, deletedAt: null }, data: { deletedAt: now } });
   }
+  if (connection.category === "PERSONAL") return [];
   const outgoing = rows.filter((row) => row.direction === "OUT");
   const anchor = outgoing[0] ?? rows[0] ?? null;
   const finding: Finding = {

@@ -542,10 +542,20 @@ export async function setTelegramStaffPermissionAction(data: FormData): Promise<
 /** አድሚኑ አንድን የተገናኘ የቴሌግራም አካውንት የሽያጭ ወይም የትምህርት ቤት ብሎ ይመድባል። */
 export async function setTelegramAccountCategoryAction(data: FormData): Promise<ActionResult> {
   await requireAdmin();
-  const parsed = z.object({ id: z.string().min(1).max(200), category: z.enum(["SALES", "SCHOOL"]) }).safeParse(Object.fromEntries(data));
+  const parsed = z.object({ id: z.string().min(1).max(200), category: z.enum(["SALES", "SCHOOL", "PERSONAL"]) }).safeParse(Object.fromEntries(data));
   if (!parsed.success) return INVALID;
   return run("Saved.", async () => {
     await db.telegramConnection.update({ where: { id: parsed.data.id }, data: { category: parsed.data.category } });
+  });
+}
+
+/** አድሚኑ ለተገናኘ አካውንት ስም ይሰጣል (ለምሳሌ "ET Personal")፤ ባዶ ከሆነ የቴሌግራሙ ስም ይታያል። */
+export async function setTelegramAccountLabelAction(data: FormData): Promise<ActionResult> {
+  await requireAdmin();
+  const parsed = z.object({ id: z.string().min(1).max(200), label: z.string().trim().max(40) }).safeParse(Object.fromEntries(data));
+  if (!parsed.success) return INVALID;
+  return run("Saved.", async () => {
+    await db.telegramConnection.update({ where: { id: parsed.data.id }, data: { label: parsed.data.label || null } });
   });
 }
 

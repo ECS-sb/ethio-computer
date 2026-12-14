@@ -1,21 +1,24 @@
-// የድርጅቱ የቴሌግራም አካውንቶች በምድብ፦ የሽያጩ እና የትምህርት ቤቱ (e-learning)። ሰራተኞች የተፈቀደላቸውን ምድብ ብቻ ያያሉ። ምንም database አይጠቀምም።
+// የድርጅቱ የቴሌግራም አካውንቶች በምድብ፦ የሽያጩ፣ የትምህርት ቤቱ (e-learning) እና የአድሚኑ የግል። ሰራተኞች የተፈቀደላቸውን ምድብ ብቻ ያያሉ። ምንም database አይጠቀምም።
 import type { MessageKey } from "@/lib/messages";
 import type { Permission, Permissions } from "@/lib/telegram/permissions";
 
-export const ACCOUNT_CATEGORIES = ["sales", "school"] as const;
+export const ACCOUNT_CATEGORIES = ["sales", "school", "personal"] as const;
 export type AccountCategory = (typeof ACCOUNT_CATEGORIES)[number];
-export type DbAccountCategory = "SALES" | "SCHOOL";
+export type DbAccountCategory = "SALES" | "SCHOOL" | "PERSONAL";
 
-export const categoryLabels: Record<AccountCategory, MessageKey> = { sales: "Sales Telegram", school: "School Telegram" };
+export const categoryLabels: Record<AccountCategory, MessageKey> = { sales: "Sales Telegram", school: "School Telegram", personal: "Personal Telegram" };
 
-const permissionFor: Record<AccountCategory, Permission> = { sales: "salesAccount", school: "schoolAccount" };
+/** personalAccount ለሰራተኞች ፈጽሞ አይበራም (አድሚኑ ብቻ)። */
+const permissionFor: Record<AccountCategory, Permission> = { sales: "salesAccount", school: "schoolAccount", personal: "personalAccount" };
+
+const toDb: Record<AccountCategory, DbAccountCategory> = { sales: "SALES", school: "SCHOOL", personal: "PERSONAL" };
 
 export function toDbCategory(category: AccountCategory): DbAccountCategory {
-  return category === "school" ? "SCHOOL" : "SALES";
+  return toDb[category];
 }
 
 export function fromDbCategory(category: DbAccountCategory): AccountCategory {
-  return category === "SCHOOL" ? "school" : "sales";
+  return category === "SCHOOL" ? "school" : category === "PERSONAL" ? "personal" : "sales";
 }
 
 export function isAccountCategory(value: string): value is AccountCategory {
@@ -28,7 +31,7 @@ export function allowedCategories(can: Permissions): AccountCategory[] {
 }
 
 export function canSeeCategory(can: Permissions, category: DbAccountCategory | AccountCategory): boolean {
-  const id = category === "SCHOOL" || category === "school" ? "school" : "sales";
+  const id = isAccountCategory(category) ? category : fromDbCategory(category);
   return can[permissionFor[id]];
 }
 

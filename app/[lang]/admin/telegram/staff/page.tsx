@@ -3,7 +3,7 @@ import { ActionButton, ActionForm, SubmitButton } from "@/components/action-form
 import { StaffSwitch } from "@/components/telegram/staff-switch";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { addTelegramStaffAction, removeTelegramStaffAction, resetStaffPasswordAction, setTelegramAccountCategoryAction } from "@/lib/actions";
+import { addTelegramStaffAction, removeTelegramStaffAction, resetStaffPasswordAction, setTelegramAccountCategoryAction, setTelegramAccountLabelAction } from "@/lib/actions";
 import { db } from "@/lib/db";
 import { ACCOUNT_CATEGORIES, categoryLabels, fromDbCategory, toDbCategory } from "@/lib/telegram/accounts";
 import { getT, pageTitle } from "@/lib/i18n-server";
@@ -30,7 +30,7 @@ export default async function AdminStaffPage() {
   await requireAdmin();
   const [staff, connections] = await Promise.all([
     listStaff(),
-    db.telegramConnection.findMany({ orderBy: { createdAt: "asc" }, select: { id: true, ownerName: true, ownerUsername: true, category: true, isEnabled: true } }),
+    db.telegramConnection.findMany({ orderBy: { createdAt: "asc" }, select: { id: true, ownerName: true, ownerUsername: true, label: true, category: true, isEnabled: true } }),
   ]);
 
   return (
@@ -58,12 +58,29 @@ export default async function AdminStaffPage() {
               const current = fromDbCategory(connection.category);
               return (
                 <li key={connection.id} className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-3 first:border-t-0 first:pt-0">
-                  <span className="flex min-w-0 flex-col">
-                    <span className="truncate font-medium">{connection.ownerName}</span>
-                    <span dir="ltr" className="truncate text-xs text-muted-foreground">
-                      {connection.ownerUsername ? `@${connection.ownerUsername}` : null}
-                      {connection.isEnabled ? null : ` · ${t("Paused")}`}
+                  <span className="flex min-w-0 flex-col gap-2">
+                    <span className="flex min-w-0 flex-col">
+                      <span className="truncate font-medium">{connection.label ?? connection.ownerName}</span>
+                      <span dir="ltr" className="truncate text-xs text-muted-foreground">
+                        {connection.label ? `${connection.ownerName} · ` : null}
+                        {connection.ownerUsername ? `@${connection.ownerUsername}` : null}
+                        {connection.isEnabled ? null : ` · ${t("Paused")}`}
+                      </span>
                     </span>
+                    <ActionForm action={setTelegramAccountLabelAction} className="flex items-center gap-2">
+                      <input type="hidden" name="id" value={connection.id} />
+                      <Input
+                        name="label"
+                        defaultValue={connection.label ?? ""}
+                        maxLength={40}
+                        aria-label={t("Account name")}
+                        placeholder={t("Account name, e.g. ET Personal")}
+                        className="h-8 w-52"
+                      />
+                      <SubmitButton variant="outline" size="sm">
+                        {t("Save")}
+                      </SubmitButton>
+                    </ActionForm>
                   </span>
                   <span className="flex gap-2">
                     {ACCOUNT_CATEGORIES.map((category) => (

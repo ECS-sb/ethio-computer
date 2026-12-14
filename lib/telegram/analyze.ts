@@ -96,9 +96,9 @@ export async function analyzeChat(chatRowId: string): Promise<boolean> {
   if (!aiEnabled()) return false;
   const chat = await db.telegramChat.findUnique({
     where: { id: chatRowId },
-    select: { id: true, name: true, profile: true, tags: true, connection: { select: { ownerName: true } } },
+    select: { id: true, name: true, profile: true, tags: true, connection: { select: { ownerName: true, category: true } } },
   });
-  if (!chat) return false;
+  if (!chat || chat.connection.category === "PERSONAL") return false;
   const startedAt = new Date();
   const rows = await db.telegramMessage.findMany({
     where: { chatId: chat.id },
@@ -239,18 +239,22 @@ async function eachLimited<T>(items: T[], limit: number, work: (item: T) => Prom
   await Promise.all(workers);
 }
 
+/** የአድሚኑ የግል አካውንቶች በAI አይተነተኑም (ሽያጭ፣ ቻናልና ክፍያ ውስጥ እንዳይገቡ)። */
+const NOT_PERSONAL_CHAT = { connection: { category: { not: "PERSONAL" as const } } };
+
 function pendingReceiptsWhere() {
   return {
     direction: "IN" as const,
     receipt: null,
     fileId: { not: null },
     sentAt: { gte: new Date(Date.now() - 7 * DAY) },
+    chat: NOT_PERSONAL_CHAT,
     OR: [{ mediaType: "photo" }, { mediaType: "document", mimeType: { in: RECEIPT_MIME_TYPES } }],
   };
 }
 
 function pendingChatsWhere() {
-  return { OR: [{ analyzedAt: null }, { lastMessageAt: { gt: db.telegramChat.fields.analyzedAt } }] };
+  return { ...NOT_PERSONAL_CHAT, OR: [{ analyzedAt: null }, { lastMessageAt: { gt: db.telegramChat.fields.analyzedAt } }] };
 }
 
 export async function countPending() {
